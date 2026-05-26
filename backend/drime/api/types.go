@@ -171,7 +171,7 @@ type MultiPartCreateRequest struct {
 	Mime         string      `json:"mime"`
 	Size         int64       `json:"size"`
 	Extension    string      `json:"extension"`
-	ParentID     json.Number `json:"parent_id"`
+	ParentID     json.Number `json:"parentId"`
 	RelativePath string      `json:"relativePath"`
 	WorkspaceID  string      `json:"workspaceId,omitempty"`
 }
@@ -205,9 +205,17 @@ type MultiPartGetURLsResponse struct {
 
 // MultiPartCompleteRequest is the input to POST /s3/multipart/complete
 type MultiPartCompleteRequest struct {
-	UploadID string          `json:"uploadId"`
-	Key      string          `json:"key"`
-	Parts    []CompletedPart `json:"parts"`
+	UploadID        string          `json:"uploadId"`
+	Key             string          `json:"key"`
+	Parts           []CompletedPart `json:"parts"`
+	ClientMime      string          `json:"clientMime,omitempty"`
+	ClientName      string          `json:"clientName,omitempty"`
+	Filename        string          `json:"filename,omitempty"`
+	Size            int64           `json:"size,omitempty"`
+	ClientExtension string          `json:"clientExtension,omitempty"`
+	RelativePath    string          `json:"relativePath,omitempty"`
+	ParentID        json.Number     `json:"parentId,omitempty"`
+	WorkspaceID     string          `json:"workspaceId,omitempty"`
 }
 
 // MultiPartCompleteResponse is the result of POST /s3/multipart/complete
@@ -222,7 +230,7 @@ type MultiPartEntriesRequest struct {
 	Filename        string      `json:"filename"`
 	Size            int64       `json:"size"`
 	ClientExtension string      `json:"clientExtension"`
-	ParentID        json.Number `json:"parent_id"`
+	ParentID        json.Number `json:"parentId"`
 	RelativePath    string      `json:"relativePath"`
 	WorkspaceID     string      `json:"workspaceId,omitempty"`
 }

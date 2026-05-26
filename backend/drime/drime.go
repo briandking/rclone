@@ -587,8 +587,12 @@ func (f *Fs) listAll(ctx context.Context, dirID string, directoriesOnly bool, fi
 		Path:       "/drive/file-entries",
 		Parameters: url.Values{},
 	}
+	// Use parentIds to filter by parent folder (matching Drime API contract).
+	// Without parentIds the API returns all entries; use "0" for the root.
 	if dirID != "" {
-		opts.Parameters.Add("folderId", dirID)
+		opts.Parameters.Add("parentIds", dirID)
+	} else {
+		opts.Parameters.Add("parentIds", "0")
 	}
 	if directoriesOnly {
 		opts.Parameters.Add("type", api.ItemTypeFolder)
@@ -1162,14 +1166,10 @@ func (f *Fs) OpenChunkWriter(ctx context.Context, remote string, src fs.ObjectIn
 		return info, nil, err
 	}
 
-	// The /s3/multipart/create and /s3/entries endpoints interpret
-	// relativePath as an absolute path from the drive root, not relative to
-	// parent_id. Resolve our root's absolute path so we can build it.
-	absRoot, err := f.absoluteRoot(ctx)
-	if err != nil {
-		return info, nil, fmt.Errorf("failed to resolve absolute path of root: %w", err)
-	}
-	relPath := f.opt.Enc.FromStandardPath(path.Join(absRoot, remote))
+	// Use just the encoded leaf as relativePath, matching the single-part
+	// upload convention. Sending the full drive-root absolute path can
+	// cause the API to create duplicate folders.
+	relPath := leaf
 
 	// Temporary Object under construction
 	o := &Object{
@@ -1351,10 +1351,23 @@ func (s *drimeChunkWriter) Close(ctx context.Context) error {
 		return s.completedParts[i].PartNumber < s.completedParts[j].PartNumber
 	})
 
+	finalSize := s.size
+	if finalSize < 0 {
+		finalSize = s.written.Load()
+	}
+
 	completeBody := api.MultiPartCompleteRequest{
-		UploadID: s.uploadID,
-		Key:      s.key,
-		Parts:    s.completedParts,
+		UploadID:        s.uploadID,
+		Key:             s.key,
+		Parts:           s.completedParts,
+		ClientMime:      s.mime,
+		ClientName:      s.leaf,
+		Filename:        s.uploadName,
+		Size:            finalSize,
+		ClientExtension: s.extension,
+		RelativePath:    s.relativePath,
+		ParentID:        s.parentID,
+		WorkspaceID:     s.f.opt.WorkspaceID,
 	}
 
 	completeOpts := rest.Opts{
@@ -1371,11 +1384,6 @@ func (s *drimeChunkWriter) Close(ctx context.Context) error {
 
 	if err != nil {
 		return fmt.Errorf("failed to complete multipart upload: %w", err)
-	}
-
-	finalSize := s.size
-	if finalSize < 0 {
-		finalSize = s.written.Load()
 	}
 
 	// s3/entries request to create drime object from multipart upload
