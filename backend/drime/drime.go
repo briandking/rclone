@@ -868,7 +868,11 @@ func (f *Fs) patch(ctx context.Context, id, attribute string, value string) (ite
 
 // rename a file or a folder
 func (f *Fs) rename(ctx context.Context, id, newLeaf string) (item *api.Item, err error) {
-	return f.patch(ctx, id, "name", f.opt.Enc.FromStandardName(newLeaf))
+	item, err = f.patch(ctx, id, "name", f.opt.Enc.FromStandardName(newLeaf))
+	if err != nil {
+		return nil, fs.ErrorCantMove
+	}
+	return item, nil
 }
 
 // move a file or a folder to a new directory
@@ -975,6 +979,9 @@ func (f *Fs) Move(ctx context.Context, src fs.Object, remote string) (fs.Object,
 	// Do the move
 	info, err := f.moveTo(ctx, srcObj.id, srcLeaf, dstLeaf, srcDirectoryID, dstDirectoryID)
 	if err != nil {
+		if errors.Is(err, fs.ErrorCantMove) {
+			return nil, fs.ErrorCantMove
+		}
 		return nil, err
 	}
 
@@ -1008,6 +1015,9 @@ func (f *Fs) DirMove(ctx context.Context, src fs.Fs, srcRemote, dstRemote string
 	// Do the move
 	_, err = f.moveTo(ctx, srcID, srcLeaf, dstLeaf, srcDirectoryID, dstDirectoryID)
 	if err != nil {
+		if errors.Is(err, fs.ErrorCantMove) {
+			return fs.ErrorCantDirMove
+		}
 		return err
 	}
 	srcFs.dirCache.FlushDir(srcRemote)
@@ -1055,6 +1065,9 @@ func (f *Fs) copyTo(ctx context.Context, srcID, srcLeaf, dstLeaf, dstDirectoryID
 	if srcLeaf != dstLeaf {
 		info, err = f.rename(ctx, info.ID.String(), dstLeaf)
 		if err != nil {
+			if errors.Is(err, fs.ErrorCantMove) {
+				return nil, fs.ErrorCantCopy
+			}
 			return nil, err
 		}
 	}
